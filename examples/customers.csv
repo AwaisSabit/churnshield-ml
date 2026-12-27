@@ -1,0 +1,6 @@
+tenure_months,monthly_charges,total_charges,support_tickets,late_payments,usage_gb,download_speed_mbps,senior_citizen,has_partner,has_dependents,paperless_billing,contract_type,payment_method,internet_service,region
+4,5200,20800,4,2,55,240,0,0,0,1,month-to-month,cash,fiber,central
+48,3100,148800,0,0,320,180,0,1,1,0,two-year,auto-debit,fiber,north
+12,2800,33600,1,0,150,45,1,1,0,1,one-year,card,dsl,south
+2,6100,12200,5,3,30,260,0,0,0,1,month-to-month,cash,fiber,east
+36,2400,86400,0,1,210,40,0,1,1,0,two-year,bank-transfer,dsl,west
