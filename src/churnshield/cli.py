@@ -56,6 +56,46 @@ def cmd_train(args) -> int:
     return 0
 
 
+def cmd_predict(args) -> int:
+    bundle = load_bundle(args.model)
+    if args.json:
+        record = json.loads(args.json)
+    elif args.json_file:
+        record = json.loads(Path(args.json_file).read_text(encoding="utf-8"))
+    else:
+        record = {
+            "tenure_months": args.tenure_months,
+            "monthly_charges": args.monthly_charges,
+            "total_charges": args.total_charges,
+            "support_tickets": args.support_tickets,
+            "late_payments": args.late_payments,
+            "usage_gb": args.usage_gb,
+            "download_speed_mbps": args.download_speed_mbps,
+            "senior_citizen": args.senior_citizen,
+            "has_partner": args.has_partner,
+            "has_dependents": args.has_dependents,
+            "paperless_billing": args.paperless_billing,
+            "contract_type": args.contract_type,
+            "payment_method": args.payment_method,
+            "internet_service": args.internet_service,
+            "region": args.region,
+        }
+    print(json.dumps(predict_one(bundle, record, threshold=args.threshold), indent=2))
+    return 0
+
+
+def cmd_batch(args) -> int:
+    bundle = load_bundle(args.model)
+    frame = pd.read_csv(args.input)
+    scored = predict_batch(bundle, frame, threshold=args.threshold)
+    output = Path(args.output)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    scored.to_csv(output, index=False)
+    flagged = int(scored["will_churn"].sum())
+    print(f"Scored {len(scored)} customers, {flagged} flagged at risk. "
+          f"Wrote {output}")
+    return 0
+
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
@@ -77,6 +117,35 @@ def build_parser() -> argparse.ArgumentParser:
     train.add_argument("--threshold", type=float)
     train.add_argument("--artifacts-dir", default="artifacts")
     train.set_defaults(func=cmd_train)
+
+    predict = sub.add_parser("predict", help="score one customer")
+    predict.add_argument("--model", default="artifacts/churnshield_model.joblib")
+    predict.add_argument("--json", help="customer record as a JSON string")
+    predict.add_argument("--json-file", help="path to a JSON customer record")
+    predict.add_argument("--threshold", type=float)
+    predict.add_argument("--tenure-months", type=float, default=6)
+    predict.add_argument("--monthly-charges", type=float, default=4500)
+    predict.add_argument("--total-charges", type=float, default=27000)
+    predict.add_argument("--support-tickets", type=float, default=3)
+    predict.add_argument("--late-payments", type=float, default=2)
+    predict.add_argument("--usage-gb", type=float, default=60)
+    predict.add_argument("--download-speed-mbps", type=float, default=220)
+    predict.add_argument("--senior-citizen", type=int, default=0)
+    predict.add_argument("--has-partner", type=int, default=0)
+    predict.add_argument("--has-dependents", type=int, default=0)
+    predict.add_argument("--paperless-billing", type=int, default=1)
+    predict.add_argument("--contract-type", default="month-to-month")
+    predict.add_argument("--payment-method", default="cash")
+    predict.add_argument("--internet-service", default="fiber")
+    predict.add_argument("--region", default="central")
+    predict.set_defaults(func=cmd_predict)
+
+    batch = sub.add_parser("batch", help="score a CSV of customers")
+    batch.add_argument("--model", default="artifacts/churnshield_model.joblib")
+    batch.add_argument("--input", required=True)
+    batch.add_argument("--output", default="artifacts/scored_customers.csv")
+    batch.add_argument("--threshold", type=float)
+    batch.set_defaults(func=cmd_batch)
     return parser
 
 
@@ -85,7 +154,7 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     try:
         return args.func(args)
-    except (ValueError, FileNotFoundError) as exc:
+    except (ValueError, FileNotFoundError, json.JSONDecodeError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
 
